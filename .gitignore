@@ -1,0 +1,36 @@
+# --- Operating system files ---
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# --- Office temporary and lock files ---
+~$*
+.~lock.*#
+
+# --- General temporary and backup files ---
+*.tmp
+*.temp
+*.bak
+*.log
+*~
+
+# --- Tableau temporary files ---
+# Loose extract files can be very large. The packaged .twbx already contains the data it needs.
+*.hyper
+*.twb.bak
+My Tableau Repository/
+Tableau Repository/
+
+# --- Credentials and sensitive content (never commit these) ---
+.env
+*.key
+*.pem
+credentials*
+secrets*
+
+# --- Editor and tool folders ---
+.vscode/
+.idea/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
