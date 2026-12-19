@@ -1,7 +1,7 @@
-# Preliminary Insights (Day 3)
+# Insights (updated Day 7)
 
 **Project:** Bike Sharing Demand Analytics (Capital Bikeshare, Washington D.C., 2011–2012)
-**Status:** Draft. Values come from the exploratory worksheets and will be re-validated on Day 7.
+**Status:** Final for Day 7. These five insights match the Tableau Story captions. Re-check the numbers against the dashboards before submitting.
 
 ## Insight 1: Demand grew strongly year on year
 

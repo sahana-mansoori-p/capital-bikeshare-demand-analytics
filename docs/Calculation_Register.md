@@ -71,21 +71,61 @@
 | Average daily registered riders, working vs non-working days | about 3,978 vs 2,959 | |
 | Lowest day | 2012-10-29, 22 rentals | |
 
-## 5. Advanced calculations (Day 4)
+## 5. Advanced calculations (Days 4 to 6)
 
-| ID | Name | Formula | Type | Purpose | Test | Status |
+*Status "Built" means you reported creating it. Fill the "Tableau result" column from your own tests.*
+
+### 5.1 LOD expressions
+
+| ID | Name | Formula | Type | Purpose | Expected value | Tableau result | Status |
+|---|---|---|---|---|---|---|---|
+| L01 | Daily Total (FIXED) | `{ FIXED [dteday] : SUM([cnt]) }` | FIXED | Show the daily total on hourly rows | 2012-09-15 = 8,714 · 2012-10-29 = 22 | To fill | Built |
+| L02 | Avg Daily Rentals (FIXED) | `AVG({ FIXED [dteday] : SUM([cnt]) })` | FIXED | Average rentals per day from the hour table | Winter / Spring / Summer / Fall = 2,604 / 4,992 / 5,644 / 4,728. Plain `AVG(cnt)` gives about 190 (per hour). | To fill | Built |
+| L03 | Peak Share per Day (FIXED) | `{ FIXED [dteday] : SUM(IF [Peak Hour Flag] THEN [cnt] END) } / { FIXED [dteday] : SUM([cnt]) }` | FIXED | Share of each day's rentals in peak hours | 2011-01-01 = 26.1%. Average over all days about 50.4%. | To fill | Built |
+| L04 | Share of Grand Total (FIXED) | `SUM([cnt]) / SUM({ FIXED : SUM([cnt]) })` | FIXED | Show filter order of operations | No filter 37.8% / 62.2%. Year = 2012 with a normal filter: 62.2%. As a context filter: 100%. | Matched all three stages (reported) | Built and checked |
+| L05 | Avg Daily Rentals (INCLUDE) | `AVG({ INCLUDE [dteday] : SUM([cnt]) })` | INCLUDE | Cross-check of L02 | Same four values as L02 | To fill | Built |
+| L06 | Share of Weekday Total (EXCLUDE) | `SUM([cnt]) / MIN({ EXCLUDE [hr] : SUM([cnt]) })` | EXCLUDE | Each hour's share of its weekday total | Tuesday 5pm = 12.1% · Saturday 1pm = 8.5% | To fill | Built |
+
+### 5.2 Parameters and parameter-driven fields
+
+| ID | Name | Definition | Purpose | Expected value | Tableau result | Status |
 |---|---|---|---|---|---|---|
-| L01 | | | FIXED LOD | | | |
-| L02 | | | INCLUDE LOD | | | |
-| L03 | | | EXCLUDE LOD | | | |
-| P01 | | | Parameter | | | |
-| T01 | | | Table calculation | | | |
+| P01 | Metric Selector | String list: Total, Casual, Registered. Default Total. | Switch the metric on page 2 | Total 3,292,679 · Casual 620,017 · Registered 2,672,662 | Casual and Registered worked (reported) | Built and checked |
+| P01a | Selected Metric (Avg per Hour) | `CASE [Metric Selector] WHEN "Total" THEN AVG([cnt]) WHEN "Casual" THEN AVG([casual]) WHEN "Registered" THEN AVG([registered]) END` | Heatmap and hourly profile (hour table) | Busiest heatmap cell: Total 544 · Casual 151 · Registered 489 | To fill | Built |
+| P01b | Selected Metric (Daily) | Same `CASE` with `SUM` of the day table's `cnt`, `casual` and `registered` | Daily rentals chart (day table) | Average line: Total 4,504 · Casual 848 · Registered 3,656 | Registered 3,656.2 seen | Built and checked |
+| P02 | Temperature Threshold | Float, 0 to 35, step 1, default 25 | Threshold analysis on page 3 | See C24 | See C24 | Built |
+
+*The original `Selected Metric` (SUM version) was deleted once P01a and P01b replaced it.*
+
+### 5.3 Table calculations
+
+| ID | Name | Formula / setting | Compute Using | Purpose | Expected value | Tableau result | Status |
+|---|---|---|---|---|---|---|---|
+| T01 | Running total | Quick Table Calculation, Running Total | Table (Across) | Cumulative monthly rentals | Last month 3,292,679 · Dec 2011 1,243,103 | To fill | Built |
+| T02 | Rank | `RANK(SUM([cnt]))` | Table (Across) | Rank months by rentals | Sep 2012 = 1 · Jan 2011 = 24 | To fill | Built |
+| T03 | Percent of total | Quick Table Calculation, Percent of Total, by season | Table (Down) | Season share of rentals | Winter 14.3% · Spring 27.9% · Summer 32.2% · Fall 25.6% | Seen in your screenshot: 14.32 / 27.90 / 32.23 / 25.56% (names were wrong at the time, then corrected) | Built and checked |
+| T04 | 3-month moving average | `WINDOW_AVG(SUM([cnt]), -2, 0)` | Table (Across) | Smooth monthly rentals | Mar 2011 = 50,150 · Dec 2012 = 158,406 | To fill | Built |
+| T05 | Monthly YoY growth | `(SUM([cnt]) - LOOKUP(SUM([cnt]), -12)) / LOOKUP(SUM([cnt]), -12)` | Table (Across) | Growth against the same month last year | Jan 2012 +153.3% · Sep 2012 +71.5% · Dec 2012 +41.7%. First 12 months Null. | To fill | Built |
+
+**Addressing and partitioning:** addressing is the direction a table calculation moves, set by Compute Using. Partitioning is everything else in the view, which restarts the calculation. A running total with Year Label on Rows restarts each year and ends at 1,243,103 for 2011 and 2,049,576 for 2012.
+
+### 5.4 Other fields added on Days 4 to 6
+
+| ID | Name | Formula | Type | Table | Purpose | Status |
+|---|---|---|---|---|---|---|
+| C22 | Season Label (Day) | `CASE` on the day table's `season`: 1 Winter, 2 Spring, 3 Summer, 4 Fall | Row-level (string) | day | Season label for daily charts | Built and checked (4 bars matched) |
+| C23 | Temp Bin Value | `INT([Temp °C] / 5) * 5` | Row-level (numeric) | hour | Plain-number bin, an option as the parameter action source | Optional. Build only if used. |
+| C24 | Threshold Group | `IF [Temp °C (Day)] >= [Temperature Threshold] THEN "At or above threshold" ELSE "Below threshold" END` | Row-level (logical) | day | Threshold summary on page 3 | Built. At 25: 242 days / avg 5,632 and 489 / 3,946. At 15: 510 / 5,228 and 221 / 2,833. |
 
 ## 6. Design decisions
 
 | Decision | Reason |
 |---|---|
 | Daily charts use day-table fields, and hourly charts use hour-table fields | Hourly and daily weather and temperature values differ (daily temperature 2.4 to 35.3 °C, hourly 0.8 to 41 °C, and the daily file has no weather category 4) |
+| Dashboard filters are Year Label, Season Label and Day Type from the hour table | These do not change within a day, so they are safe on both hourly and daily sheets. The Weather filter was dropped for the same reason as the row above. |
+| YoY KPI is excluded from the Year filter | It needs both years, so a year filter would make it Null |
+| Metric selector stayed on page 2 | Matches the mockup. Two fields are needed, an average for hourly views and a sum for the daily view. |
+| Forecasting and clustering not applied | Only 24 months of data, strong growth and one extreme outlier. Clustering is not needed for any business question. Trend lines are used on the temperature scatter. |
 | C10 uses hours 7–9 and 16–19 | `hr` is the start of the hour. The BRD wording will be changed to match. |
 | Casual-share chart excludes the 40 °C bin | Only 2 hours of data in that bin |
 | Season labels follow the dates, not the readme | See DQ-12 |
@@ -104,3 +144,8 @@
 | CI-06 | C18 LOOKUP | "Computed along Table (Across)" and Null results | Compute Using direction did not match the layout | Set Compute Using to Table (Down) / Year Label |
 | CI-07 | Daily charts | Hourly weather and temperature mixed with daily measures | The two tables describe different things | Created C16 and C17 from the day table |
 | CI-08 | Casual vs registered by temperature | Chart showed totals, not shares, in two panels with different scales | Raw `SUM` measures | Replaced with C11 (Casual Share %) by temperature bin |
+| CI-09 | Heatmap | Busiest cell showed 56,605 instead of about 544 | The `SUM` metric field was on the sheet, not the `AVG` one | Used `Selected Metric (Avg per Hour)` |
+| CI-10 | Metric selector | Chart showed Null when Casual was selected | Cause not confirmed. The text matched on the `Test Match` check. | Re-checked the field and parameter. Values then appeared. |
+| CI-11 | Threshold summary | Clicking the 15 bar gave 730 / 1 days, not 510 / 221 | Cause not confirmed | Parameter action reported working afterwards |
+
+*The full list of problems and their status is in `Issue_Log.md`.*

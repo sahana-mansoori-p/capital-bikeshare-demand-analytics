@@ -12,7 +12,7 @@ All fields in `day.csv` also exist in `hour.csv`. `hour.csv` has one extra field
 |---|---|---|---|---|---|---|---|
 | instant | Yes | Yes | Integer | Number (whole) | Record index | 1–731 (day), 1–17,379 (hour) | Row counter only. Not a key, and not comparable between files. |
 | dteday | Yes | Yes | Text | **Date** | Calendar date | 2011-01-01 to 2012-12-31 | Change to Date. Join key between files. |
-| season | Yes | Yes | Integer | Number (whole) | Season | 1 spring, 2 summer, 3 fall, 4 winter | Create a labelled field. |
+| season | Yes | Yes | Integer | Number (whole) | Season | 1 winter, 2 spring, 3 summer, 4 fall (by date, see DQ-12) | The original readme labels these 1 spring to 4 winter, but the dates show 1 = Dec 21 to Mar 20. Create a labelled field. |
 | yr | Yes | Yes | Integer | Number (whole) | Year | 0 = 2011, 1 = 2012 | Create a labelled field. |
 | mnth | Yes | Yes | Integer | Number (whole) | Month | 1–12 | |
 | hr | No | Yes | Integer | Number (whole) | Hour of day | 0–23 | Hourly file only. |
@@ -28,25 +28,35 @@ All fields in `day.csv` also exist in `hour.csv`. `hour.csv` has one extra field
 | registered | Yes | Yes | Integer | Number (whole) | Rentals by registered users | ≥ 0 | |
 | cnt | Yes | Yes | Integer | Number (whole) | Total rentals | day: 22–8,714; hour: 1–977 | casual + registered |
 
-## 2. Planned calculated fields
+## 2. Calculated fields built
 
-| Field | Purpose | Formula (draft) |
-|---|---|---|
-| Date | Proper date from text | `DATE([dteday])` (or change the data type) |
-| Year Label | 2011 / 2012 | `IF [yr]=0 THEN "2011" ELSE "2012" END` |
-| Season Label | Season name | `CASE [season] WHEN 1 THEN "Spring" WHEN 2 THEN "Summer" WHEN 3 THEN "Fall" WHEN 4 THEN "Winter" END` |
-| Weekday Name | Day name | `CASE [weekday] WHEN 0 THEN "Sunday" WHEN 1 THEN "Monday" … END` |
-| Day Type | Working / Weekend / Holiday | `IF [holiday]=1 THEN "Holiday" ELSEIF [workingday]=1 THEN "Working Day" ELSE "Weekend" END` |
-| Weather Label | Weather name | `CASE [weathersit] WHEN 1 THEN "Clear" WHEN 2 THEN "Mist/Cloudy" WHEN 3 THEN "Light Rain/Snow" WHEN 4 THEN "Heavy Rain/Snow" END` |
-| Temp °C | Real temperature | `[temp] * 41` |
-| Feels-Like °C | Real feels-like temperature | `[atemp] * 50` |
-| Humidity % | Real humidity, zeros excluded | `IF [hum] > 0 THEN [hum] * 100 END` |
-| Wind Speed | Real wind speed | `[windspeed] * 67` |
-| Casual Share % | Share of casual riders | `SUM([casual]) / SUM([cnt])` |
-| Peak Hour Flag | Commute hours | `[hr] >= 7 AND [hr] <= 9 OR [hr] >= 16 AND [hr] <= 19` |
-| Temperature Bin | 5 °C bins | Bin on `Temp °C`, size 5 |
+*Full formulas, tests and status are in `Calculation_Register.md`. Hour-table versions are used for hourly charts and day-table versions for daily charts.*
 
-*Check each formula in Tableau before relying on it, and move the final versions into `Calculation_Register.md` on Day 3.*
+| Field | Table | Purpose | Formula |
+|---|---|---|---|
+| Year Label | hour | 2011 / 2012 | `STR(YEAR([dteday]))` |
+| Year Label (Day) | day | Discrete year for daily charts | `IF [Yr (Day.Csv)] = 0 THEN "2011" ELSE "2012" END` |
+| Season Label | hour | Season name, by date | `CASE [season] WHEN 1 THEN "Winter" WHEN 2 THEN "Spring" WHEN 3 THEN "Summer" WHEN 4 THEN "Fall" END` |
+| Season Label (Day) | day | Same, for daily charts | Same `CASE` on the day table's `season` |
+| Weekday Name | hour | Day name | `CASE [weekday] WHEN 0 THEN "Sunday" … WHEN 6 THEN "Saturday" END` |
+| Day Type | hour | Working / Weekend / Holiday | `IF [holiday]=1 THEN "Holiday" ELSEIF [workingday]=1 THEN "Working Day" ELSE "Weekend" END` |
+| Weather Label | hour | Weather name (hourly) | `CASE [weathersit] WHEN 1 THEN "Clear" WHEN 2 THEN "Mist/Cloudy" WHEN 3 THEN "Light Rain/Snow" WHEN 4 THEN "Heavy Rain/Snow" END` |
+| Weather Label (Day) | day | Weather name (daily) | Same `CASE` on the day table's `weathersit` |
+| Temp °C | hour | Real temperature | `[temp] * 41` |
+| Temp °C (Day) | day | Real daily temperature | `[Temp (Day.Csv)] * 41` |
+| Feels-Like °C | hour | Real feels-like temperature | `[atemp] * 50` |
+| Wind Speed | hour | Real wind speed (unit not stated by the dataset) | `[windspeed] * 67` |
+| Humidity % | hour | Real humidity, zeros excluded | `IF [hum] > 0 THEN [hum] * 100 END` |
+| Peak Hour Flag | hour | Commute hours (hours 7–9 and 16–19) | `([hr] >= 7 AND [hr] <= 9) OR ([hr] >= 16 AND [hr] <= 19)` |
+| Casual Share % | hour | Share of casual riders | `SUM([casual]) / SUM([cnt])` |
+| Temp °C (bin) | hour | 5 °C bins | Bin on `Temp °C`, size 5 |
+| Weather Label (group) | hour | Light and heavy rain/snow together | Group on `Weather Label` |
+| Threshold Group | day | At or above / below the temperature threshold | `IF [Temp °C (Day)] >= [Temperature Threshold] THEN "At or above threshold" ELSE "Below threshold" END` |
+| Selected Metric (Avg per Hour) | hour | Parameter-driven hourly average | `CASE [Metric Selector] WHEN "Total" THEN AVG([cnt]) WHEN "Casual" THEN AVG([casual]) WHEN "Registered" THEN AVG([registered]) END` |
+| Selected Metric (Daily) | day | Parameter-driven daily total | `CASE [Metric Selector] WHEN "Total" THEN SUM(cnt) WHEN "Casual" THEN SUM(casual) WHEN "Registered" THEN SUM(registered) END` (day-table fields) |
+| YoY Growth % (LOOKUP) | hour or day | Year-on-year growth | `(SUM([cnt]) - LOOKUP(SUM([cnt]), -1)) / LOOKUP(SUM([cnt]), -1)` |
+
+**Parameters:** `Metric Selector` (String list: Total, Casual, Registered; default Total) and `Temperature Threshold` (Float, 0 to 35, step 1, default 25).
 
 ## 3. Granularity reminder
 
@@ -55,3 +65,4 @@ All fields in `day.csv` also exist in `hour.csv`. `hour.csv` has one extra field
 | Hour-of-day patterns | `hour.csv` |
 | Daily or monthly totals | Either file. `hour.csv` totals match `day.csv` exactly. |
 | Daily fields repeated across hours | Never sum a `day.csv` field after joining it to `hour.csv`. See `Data_Model.md`. |
+| Weather or temperature on a daily chart | Use the day-table versions (`Weather Label (Day)`, `Temp °C (Day)`). Hourly and daily values differ (DQ-13). |
